@@ -17,6 +17,7 @@ controlled anywhere**:
 | `/home/karl/lancache-host/docker-compose.yml` (and `agent.env`, `.env`) | NAS | the agent's uid, memory cap, DNS, healthcheck |
 | `/home/karl/lancache-host/run-steam-prefill.sh` | NAS | the Steam prefill wrapper + its Kuma heartbeat |
 | `karl`'s crontab | NAS | prefill schedule + the push-URL environment line |
+| `/etc/systemd/system/docker.service.d/requires-volumes.conf` | NAS | makes Docker wait for `/volume1` and `/volume2` (§2.6) |
 | `/root/orch-lxc.env`, `/root/deploy-orchestrator-lxc.sh`, `/etc/cron.d/orch-breaker-heartbeat` | LXC 1105 | tokens, feature flags, sweep tuning, breaker heartbeat |
 | `/opt/uptime-kuma/data/kuma.db` | CT 1057 | every monitor and notification binding |
 
@@ -345,8 +346,9 @@ cache. Clean those up after a deploy, or this recurs.
 
 ## 2 — NAS `192.168.1.30`: data-plane agent
 
-Everything lives in `/home/karl/lancache-host/` (compose project: lancache
-monolithic + lancache-dns + `orchestrator-agent` + cache-catcher). **This
+Everything except the systemd drop-in of §2.6 lives in `/home/karl/lancache-host/`
+(compose project: lancache monolithic + lancache-dns + `orchestrator-agent` +
+cache-catcher). **This
 directory is not version controlled** — which is exactly why the settings below
 need writing down. Deploy is `docker compose up -d --force-recreate
 orchestrator-agent`; compose never builds the image (bare local tag
@@ -548,7 +550,8 @@ perfectly healthy. Check `docker ps` / `docker logs` on the NAS, or curl
 ### 2.6 Docker must wait for the volumes (`requires-volumes.conf`)
 
 `/etc/systemd/system/docker.service.d/requires-volumes.conf`, added 2026-12-17.
-Like everything else in this section it is **not version controlled**:
+Like everything else in this section it is **not version controlled**. The file
+on the NAS also carries two comment lines above these:
 
 ```ini
 [Unit]
@@ -566,19 +569,20 @@ mount-point directory on the 28 G boot disk (`/dev/mmcblk0p2`).
 What that looked like, for the next person who sees it:
 
 - nginx cached onto the boot disk. `min_free=100g` can never be met there, so the
-  cache manager deleted every file it stored: deletes per hour equalled cache
-  misses per hour. cache-catcher raised its eviction alert. The real cache was
-  not touched.
+  cache manager deleted the files it stored: in the four hours with traffic
+  after the boot hour, deletes per hour matched cache misses per hour to within
+  0.3%.
+  cache-catcher raised its eviction alert. The real cache was not touched.
 - The agent measured an empty cache. 120 games went `up_to_date` →
-  `not_downloaded`; the measurement breaker tripped 10 times and aborted each
-  sweep after 25.
+  `not_downloaded`. The measurement breaker tripped 11 times and aborted 11
+  sweeps: five recorded 24 games each, six recorded none.
 - The key-budget gauge reported `0 of 256 leaves readable`.
 - `/api/v1/health` stayed `ok` with `cache_volume_mounted: true` throughout. That
   field only means "the agent answers" (issue #404). Do not read it as a mount
   check.
 
-**Check, after any NAS boot** — each line must name the `pool1` device, never
-`/dev/mmcblk0p2`:
+**Check, after any NAS boot** — the first three lines must name the `pool1`
+device, never `/dev/mmcblk0p2`:
 
 ```sh
 docker exec lancache-monolithic df -h /data/cache | tail -1
@@ -589,14 +593,23 @@ systemctl show docker.service -p RequiresMountsFor   # RequiresMountsFor=/volume
 
 **If a container is on the boot disk anyway:** `docker restart
 lancache-monolithic cache-catcher orchestrator-agent` rebinds the real volume
-(done 2026-12-17 08:07 UTC; the deletes stopped in the same second). nginx then
-rebuilds its index of about 40 M files, which takes hours. The next sweep
-corrects the wrongly recorded games.
+(done 2026-12-17 08:07 UTC; the cache manager's deletes stopped in the same
+second). nginx then rebuilds its index of about 40 M files, which takes hours;
+its cache loader removes a few files as it goes (62 in the first seven hours).
+The sweep is expected to correct the wrongly recorded games, but had not done so
+when this was written: it has no status filter and takes the least recently
+measured games first (`src/orchestrator/jobs/handlers/sweep.py`), so the 120 come
+at the end of a pass. Seven hours after the restart none of them had been
+measured again.
 
 **Cost of the setting.** If `/volume1` or `/volume2` fails to mount, Docker does
 not start and all four containers, `lancache-dns` included, stay down until the
 mount is fixed. Karl accepted that on 2026-12-17: a cache that is down is better
-than one that silently caches to the boot disk. The setting has not yet been
+than one that silently caches to the boot disk. Docker also now waits out the
+whole fsck, with no start timeout (`TimeoutStartUSec=infinity`): after an unclean
+shutdown `lancache-dns`, which binds only `/volume2`, starts about five minutes
+later than it used to. Docker's data root is `/volume2/docker-storage`, so
+Docker never ran without `/volume2` anyway. The setting has not yet been
 exercised by a real boot.
 
 **Left behind on purpose:** about 289 MB of cache files from the six bad hours sit

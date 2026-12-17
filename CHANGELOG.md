@@ -32,10 +32,12 @@ Host configuration only; no code in this repository changed.
   `min_free=100g` could not be met there, so its cache manager deleted every file
   it stored, which cache-catcher reported as a mass eviction. The real cache was
   not touched. The agent measured an empty cache and 120 games were recorded
-  `up_to_date` → `not_downloaded` before the measurement breaker limited it.
+  `up_to_date` → `not_downloaded`; the measurement breaker tripped 11 times.
 - **Recovered 2026-12-17 08:07 UTC** by restarting the three containers on the
-  mounted volume. In its first three hours the sweep that followed recorded 6
-  games back to `up_to_date`.
+  mounted volume. Seven hours later none of the 120 games had been measured
+  again: the sweep takes the least recently measured games first, so they come
+  at the end of a pass. Six other games, first measured during the incident as
+  `not_downloaded`, were re-measured `up_to_date` by a new-games check.
 - **Documentation:** `docs/deploy/live-configuration.md` gains section 2.6 (the
   setting, how to recognise the failure, the check to run after a NAS boot, the
   rollback), a row in the section 5 quick reference and an entry in the section 6
