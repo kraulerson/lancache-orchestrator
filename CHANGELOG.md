@@ -19,6 +19,33 @@ for handoff clarity. Categories are ordered by impact severity.
 
 ## [Unreleased]
 
+### Infrastructure — Docker on the NAS waits for the cache volumes before it starts — 2026-12-17
+
+Host configuration only; no code in this repository changed.
+- **Infrastructure: new systemd drop-in on the NAS,**
+  `/etc/systemd/system/docker.service.d/requires-volumes.conf`
+  (`RequiresMountsFor=/volume1 /volume2`). After the unclean shutdown of
+  2026-12-16 the cache volume's fsck ran about five minutes and Docker started
+  the containers before `/volume1` was mounted, because the volume is `nofail` in
+  `/etc/fstab`. `lancache-monolithic`, `cache-catcher` and `orchestrator-agent`
+  bound the empty mount-point directory on the 28 G boot disk. nginx's
+  `min_free=100g` could not be met there, so its cache manager deleted the files
+  it stored, which cache-catcher reported as a mass eviction. The real cache was
+  not touched. The agent measured an empty cache and 120 games were recorded
+  `up_to_date` → `not_downloaded`; the measurement breaker tripped 11 times.
+- **Recovered 2026-12-17 08:07 UTC** by restarting the three containers on the
+  mounted volume. Seven hours later none of the 120 games had been measured
+  again: the sweep takes the least recently measured games first, so they come
+  at the end of a pass. Six other games, first measured during the incident as
+  `not_downloaded`, were re-measured `up_to_date` by a new-games check.
+- **Documentation:** `docs/deploy/live-configuration.md` gains section 2.6 (the
+  setting, how to recognise the failure, the check to run after a NAS boot, the
+  rollback), a row in the section 5 quick reference and an entry in the section 6
+  backup list.
+- **Known gap, not fixed here:** `/api/v1/health` reported
+  `cache_volume_mounted: true` throughout, because with the agent enabled the
+  field means only that the agent is reachable (issue #404).
+
 ### Added — an uncommanded cache eviction makes the orchestrator re-check the whole library (Feature 32) — 2026-11-24
 
 Feature B of the New - Not Cached design (section 3b; Karl's P2 and N1). Before
