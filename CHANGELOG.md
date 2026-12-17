@@ -29,7 +29,7 @@ Host configuration only; no code in this repository changed.
   the containers before `/volume1` was mounted, because the volume is `nofail` in
   `/etc/fstab`. `lancache-monolithic`, `cache-catcher` and `orchestrator-agent`
   bound the empty mount-point directory on the 28 G boot disk. nginx's
-  `min_free=100g` could not be met there, so its cache manager deleted every file
+  `min_free=100g` could not be met there, so its cache manager deleted the files
   it stored, which cache-catcher reported as a mass eviction. The real cache was
   not touched. The agent measured an empty cache and 120 games were recorded
   `up_to_date` → `not_downloaded`; the measurement breaker tripped 11 times.
