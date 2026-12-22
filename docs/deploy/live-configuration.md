@@ -601,10 +601,14 @@ and takes the least recently measured games first
 (`src/orchestrator/jobs/handlers/sweep.py`), so the 120 came at the end of the
 pass and showed as `not_downloaded` until then. Pass 61 completed on 2026-12-18
 at 22:22 UTC, about 38 hours after the restart, with `"recovered": 120`.
-`orchestrator-cli game validate <id>` measures one game on request, but do not
-rely on it while the disks are busy: with the index still rebuilding and a Steam
-prefill running, one such validation ran 52 minutes and ended in `AgentError:
-agent unreachable`.
+`orchestrator-cli game validate <id>` measures one game on request, but it
+queues behind the running sweep and should not be relied on while the disks are
+busy. The one validation tried during this incident waited 2 h 44 min in the
+queue, then ran 52 minutes and failed with `AgentError: agent unreachable:
+ReadTimeout`. The agent was up; its answer did not arrive in time. A Steam
+prefill was running throughout, and the nginx cache loader had not finished
+rebuilding the index (its process was seen running until at least 2026-12-18
+07:43 UTC).
 
 **Cost of the setting.** If `/volume1` or `/volume2` fails to mount, Docker does
 not start and all four containers, `lancache-dns` included, stay down until the
