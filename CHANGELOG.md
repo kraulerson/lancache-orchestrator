@@ -19,6 +19,20 @@ for handoff clarity. Categories are ordered by impact severity.
 
 ## [Unreleased]
 
+### Infrastructure — the weekly Steam manifest fetch gets a three-hour ceiling on the NAS — 2026-12-22
+
+Host configuration only; no code in this repository changed.
+- **Infrastructure: `ORCH_MANIFEST_FETCH_TIMEOUT_SEC=10800` in the agent's
+  `agent.env`** (the code default is 7200), applied with the documented manifest
+  sync and an agent recreate on 2026-12-22 at 22:08 UTC. The weekly helper run
+  normally takes 94 to 109 minutes and was killed at the two-hour ceiling on
+  2026-11-10 and 2026-12-22, which left Kuma 182 and group 119 red each time.
+  The cause of the slower weeks is not known; the helper keeps only a
+  500-character tail of its output.
+- **Documentation:** `docs/deploy/live-configuration.md` section 2.2 records the
+  setting, what is and is not known about it, and the backup file; section 5
+  gains a quick-reference row.
+
 ### Infrastructure — Docker on the NAS waits for the cache volumes before it starts — 2026-12-17
 
 Host configuration only; no code in this repository changed.

@@ -1,4 +1,4 @@
-<!-- Last Updated: 2026-12-17 -->
+<!-- Last Updated: 2026-12-22 -->
 
 # Live configuration — both production hosts (operator)
 
@@ -446,11 +446,25 @@ Names and non-secret values: `ORCH_TOKEN` *(secret, matches the LXC)*,
 `ORCH_AGENT_BASE_URL=http://127.0.0.1:8780`,
 `ORCH_SCHEDULED_PREFILL_ENABLED=false`, `ORCH_AGENT_ENABLED=true`,
 `ORCH_STEAM_USERNAME`, `ORCH_AGENT_BIND_HOST=0.0.0.0`,
-`ORCH_AGENT_BIND_PORT=8780`, `ORCH_LANCACHE_BASE_URL=http://192.168.1.40`.
+`ORCH_AGENT_BIND_PORT=8780`, `ORCH_LANCACHE_BASE_URL=http://192.168.1.40`,
+`ORCH_MANIFEST_FETCH_TIMEOUT_SEC=10800`.
 
 `ORCH_LANCACHE_BASE_URL` is what Epic validation resolves against; omitting it
 breaks Epic specifically, not Steam, so the failure looks platform-shaped rather
 than config-shaped. Env changes require a container **recreate**, not a restart.
+
+`ORCH_MANIFEST_FETCH_TIMEOUT_SEC=10800` (added 2026-12-22; the code default is
+7200) is the whole-run ceiling for the weekly Steam manifest helper. The nine
+successful runs from 2026-10-17 to 2026-12-15 took 5,640 to 6,514 s, and
+the runs of 2026-11-10 and 2026-12-22 were killed at 7,200 s, the second with
+3,705 manifests already archived. Each kill leaves Kuma 182 and its group 119
+red until the next weekly run. The control plane does not cut a longer run
+short: it polls the agent for up to 21,600 s and its job budget is 21,300 s.
+Two things are not known. Why some weeks run longer: the helper's output is
+discarded except a 500-character tail. And whether a run that uses the extra
+hour can hold the Steam login while the 00:00 MST Steam prefill runs; with the
+old ceiling such a run failed anyway. The file as it was before the change is
+`agent.env.bak-20261222-fetch-timeout`, beside it.
 
 ### 2.2a `cache-catcher`: `/log/alert.env` and `/log/keybudget.env` (not version controlled)
 
@@ -814,6 +828,7 @@ bypassing the cache.
 | NAS | `RECENT_MAX=4h` / `RUN_MAX=10h` | a hung pass runs forever, or starves the pass after it |
 | NAS | skip counter + email after 3 | a finished-but-hung SteamPrefill holds the lock and skips every tick, silently |
 | NAS | `ORCH_LANCACHE_BASE_URL` | Epic validation resolves nothing; looks like an Epic bug, is a config bug |
+| NAS | `ORCH_MANIFEST_FETCH_TIMEOUT_SEC=10800` | the weekly manifest fetch needs 94 to 109 minutes and was killed at the two-hour default twice (2026-11-10, 2026-12-22); each kill leaves Kuma 182 and group 119 red for a week |
 | NAS | `docker.service.d/requires-volumes.conf` (`RequiresMountsFor=/volume1 /volume2`) | Docker starts while a `nofail` volume is still in fsck; the cache containers bind the empty mount point on the boot disk, nginx deletes every file it stores and the agent measures an empty cache (**happened once, 2026-12-16**) |
 | LXC | `ORCH_SWEEP_BATCH_SIZE=2` | concurrency above the agent's 2-worker pool only queues, and burns the per-call timeout budget while queued |
 | LXC | `/etc/cron.d/orch-breaker-heartbeat` | a push monitor with no `up` is permanently red; with it, red means a real trip **or** ~48 h of a dead LXC/cron |
