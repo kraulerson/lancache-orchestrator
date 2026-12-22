@@ -1,9 +1,9 @@
 {
-  "frameworkVersion": "4.4.12",
-  "frameworkCommit": "3438484",
+  "frameworkVersion": "4.6.0",
+  "frameworkCommit": "d4e6f39",
   "frameworkRepo": "kraulerson/claude-dev-framework",
   "localClonePath": "~/.claude-dev-framework",
-  "lastSyncDate": "2026-10-25T19:45:33Z",
+  "lastSyncDate": "2026-12-03T21:09:20Z",
   "profile": "web-api",
   "profileInherits": [
     "_base"
