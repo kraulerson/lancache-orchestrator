@@ -596,14 +596,15 @@ lancache-monolithic cache-catcher orchestrator-agent` rebinds the real volume
 (done 2026-12-17 08:07 UTC; the cache manager's deletes stopped in the same
 second). nginx then rebuilds its index of about 40 M files, which takes hours;
 its cache loader removes a few files as it goes (62 in the first seven hours).
-The sweep is expected to correct the wrongly recorded games, but had not done so
-when this was written: it has no status filter and takes the least recently
-measured games first (`src/orchestrator/jobs/handlers/sweep.py`), so the 120 come
-at the end of a pass. Seven hours after the restart none of them had been
-measured again. The first sweep after the restart attempted 140 games in five
-and a half hours and the next started with 3,163 candidates, so at that rate
-the end of the pass is about five days away. `orchestrator-cli game validate
-<id>` measures one game without waiting for the sweep.
+The sweep corrects the wrongly recorded games, but last: it has no status filter
+and takes the least recently measured games first
+(`src/orchestrator/jobs/handlers/sweep.py`), so the 120 came at the end of the
+pass and showed as `not_downloaded` until then. Pass 61 completed on 2026-12-18
+at 22:22 UTC, about 38 hours after the restart, with `"recovered": 120`.
+`orchestrator-cli game validate <id>` measures one game on request, but do not
+rely on it while the disks are busy: with the index still rebuilding and a Steam
+prefill running, one such validation ran 52 minutes and ended in `AgentError:
+agent unreachable`.
 
 **Cost of the setting.** If `/volume1` or `/volume2` fails to mount, Docker does
 not start and all four containers, `lancache-dns` included, stay down until the

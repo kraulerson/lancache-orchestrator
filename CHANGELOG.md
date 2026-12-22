@@ -34,10 +34,11 @@ Host configuration only; no code in this repository changed.
   not touched. The agent measured an empty cache and 120 games were recorded
   `up_to_date` → `not_downloaded`; the measurement breaker tripped 11 times.
 - **Recovered 2026-12-17 08:07 UTC** by restarting the three containers on the
-  mounted volume. Seven hours later none of the 120 games had been measured
-  again: the sweep takes the least recently measured games first, so they come
-  at the end of a pass. Six other games, first measured during the incident as
-  `not_downloaded`, were re-measured `up_to_date` by a new-games check.
+  mounted volume. The sweep takes the least recently measured games first, so
+  the 120 came last: pass 61 recorded all of them back to `up_to_date` by
+  2026-12-18 22:22 UTC, about 38 hours after the restart. Six other games, first
+  measured during the incident as `not_downloaded`, were re-measured `up_to_date`
+  by a new-games check.
 - **Documentation:** `docs/deploy/live-configuration.md` gains section 2.6 (the
   setting, how to recognise the failure, the check to run after a NAS boot, the
   rollback), a row in the section 5 quick reference and an entry in the section 6
